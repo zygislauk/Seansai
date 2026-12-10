@@ -4,7 +4,7 @@ import { SourceResponseError } from '../../lib/errors.ts';
 import { todayIn } from '../../lib/time.ts';
 import { cinemas } from '../../registry/cinemas.ts';
 import { DAYS_AHEAD } from '../horizon.ts';
-import { ageRatingOf, dubbingOf, formatOf, languageOf } from '../parse.ts';
+import { ageRatingOf, dubbingOf, formatOf, genresOf, languageOf, webUrlOf } from '../parse.ts';
 import type {
   AdapterContext,
   AdapterResult,
@@ -127,6 +127,7 @@ function presentationLanguage(value: string): { language: string | null; dubbed:
 
 function toScreening(
   show: Show,
+  feedUrl: string,
   cinemaId: string,
   fallbackUrl: string,
   originalTitleIsEnglish: boolean,
@@ -145,10 +146,8 @@ function toScreening(
     year: positive(show.ProductionYear),
     durationMinutes: positive(show.LengthInMinutes),
     ageRating: ageRatingOf(show.RatingLabel),
-    genres: show.Genres.split(',')
-      .map((genre) => genre.trim())
-      .filter((genre) => genre.length > 0),
-    posterUrl: orNull(show.Images),
+    genres: genresOf(show.Genres.split(',')),
+    posterUrl: webUrlOf(show.Images, feedUrl),
     hall: orNull(show.TheatreAuditorium.replace(/\s+/g, ' ')),
     format: formatOf(show.PresentationMethod),
     spokenLanguage,
@@ -160,7 +159,7 @@ function toScreening(
       subtitleLanguage,
       marked: fromPresentation.dubbed || /dubliuot|įgarsint/i.test(show.Title),
     }),
-    ticketUrl: show.ShowURL || show.EventURL || fallbackUrl,
+    ticketUrl: webUrlOf(show.ShowURL, feedUrl) ?? webUrlOf(show.EventURL, feedUrl) ?? fallbackUrl,
   };
 }
 
@@ -183,6 +182,7 @@ export function createMcsAdapter(options: McsOptions): SourceAdapter {
           result.screenings.push(
             toScreening(
               show.data,
+              url,
               cinema.id,
               cinema.websiteUrl,
               options.originalTitleIsEnglish ?? false,

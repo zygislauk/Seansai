@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { instantFromLocal } from '../../lib/time.ts';
 import { normalizeTitle } from '../../matching/normalize.ts';
-import { ageRatingOf, dubbingOf, formatOf, minutesOf } from '../parse.ts';
+import { ageRatingOf, dubbingOf, formatOf, genresOf, minutesOf, webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter } from '../types.ts';
 
 /**
@@ -41,21 +41,6 @@ const FilmSchema = z.object({
 type Film = z.infer<typeof FilmSchema>;
 
 const BodySchema = z.object({ films: z.array(z.unknown()) });
-
-/**
- * The poster's full address. Since 2026-12-07 some films give a path on Vue's site
- * (`/-/media/…`) instead of a full address. Anything that still isn't an http(s) address is left
- * out, because one bad poster would otherwise fail validation for the whole cinema.
- */
-function posterUrlOf(imagePoster: string | null | undefined): string | null {
-  if (!imagePoster) return null;
-  try {
-    const url = new globalThis.URL(imagePoster, SITE);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 /** "ABSOLIUTUS BLOGIS (Resident Evil)" → "ABSOLIUTUS BLOGIS" when the brackets hold the original. */
 function localTitle(title: string, originalTitle: string | null): string {
@@ -102,8 +87,9 @@ export const vueAdapter: SourceAdapter = {
             year: null,
             durationMinutes: minutesOf(film.info_runningtime),
             ageRating: ageRatingOf(film.info_age),
-            genres: film.genres?.names.map((genre) => genre.name) ?? [],
-            posterUrl: posterUrlOf(film.image_poster),
+            genres: genresOf(film.genres?.names.map((genre) => genre.name) ?? []),
+            // Since 2026-12-07 some posters are paths on Vue's site.
+            posterUrl: webUrlOf(film.image_poster, SITE),
             hall: screen_number ? `${screen_number} salė` : null,
             format: formatOf(screen_type),
             spokenLanguage: null,
@@ -115,7 +101,7 @@ export const vueAdapter: SourceAdapter = {
               subtitleLanguage: null,
               marked: /dubliuot|įgarsint/i.test(film.title),
             }),
-            ticketUrl: new globalThis.URL(link, SITE).toString(),
+            ticketUrl: webUrlOf(link, SITE) ?? cinema.websiteUrl,
           });
         }
       }

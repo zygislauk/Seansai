@@ -3,7 +3,7 @@ import { SourceRequestError, SourceResponseError } from '../../lib/errors.ts';
 import type { HttpClient } from '../../lib/polite-http.ts';
 import { addDays, todayIn } from '../../lib/time.ts';
 import { DAYS_AHEAD } from '../horizon.ts';
-import { ageRatingOf, formatOf, languageOf } from '../parse.ts';
+import { ageRatingOf, formatOf, genresOf, languageOf, webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter, SourceScreening } from '../types.ts';
 
 /**
@@ -75,7 +75,7 @@ function yearOf(text: string | null | undefined): number | null {
 }
 
 const posterOf = (urls: readonly string[]): string | null =>
-  urls.find((url) => /^https?:\/\//.test(url) && URL.canParse(url)) ?? null;
+  urls.map((url) => webUrlOf(url, SITE)).find((url) => url !== null) ?? null;
 
 /** A missing page or a malformed answer loses one movie or one cinema's halls, not the source. */
 function isLocalFailure(error: unknown): boolean {
@@ -198,7 +198,7 @@ function toSourceScreening(
     durationMinutes:
       duration !== null && Number.isInteger(duration) && duration > 0 ? duration : null,
     ageRating: ageRatingOf(movie.ratings[0]?.value?.split('.')[0]),
-    genres: movie.genres.map((genre) => genre.name.trim()).filter((name) => name.length > 0),
+    genres: genresOf(movie.genres.map((genre) => genre.name)),
     posterUrl: posterOf(movie.posters),
     hall: (screening.screenId && halls.get(screening.cinemaId)?.get(screening.screenId)) || null,
     format: formatOf(screening.printType),

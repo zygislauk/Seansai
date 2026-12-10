@@ -3,7 +3,7 @@ import { SourceRequestError, SourceResponseError } from '../../lib/errors.ts';
 import type { HttpClient } from '../../lib/polite-http.ts';
 import { instantFromLocal, todayIn } from '../../lib/time.ts';
 import { lastListedDate } from '../horizon.ts';
-import { ageRatingOf, dubbingOf, languageOf } from '../parse.ts';
+import { ageRatingOf, dubbingOf, genresOf, languageOf, webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter } from '../types.ts';
 
 /**
@@ -24,7 +24,7 @@ const FilmSchema = z.object({
   duration: z.number().int().positive().nullable().catch(null),
   slug_full: z.string().min(1),
   media: z
-    .object({ cover: z.object({ url: z.url({ protocol: /^https?$/ }) }).nullish() })
+    .object({ cover: z.object({ url: z.string() }).nullish() })
     .nullish()
     .catch(null),
   timeSheets: z.object({ data: z.array(z.unknown()) }),
@@ -107,8 +107,8 @@ function screeningsOf(
       year: film.year,
       durationMinutes: film.duration,
       ageRating: ageRatingOf(valuesOf(attributes, 'Amžiaus cenzas')[0]),
-      genres: valuesOf(attributes, 'Žanras'),
-      posterUrl: film.media?.cover?.url ?? null,
+      genres: genresOf(valuesOf(attributes, 'Žanras')),
+      posterUrl: webUrlOf(film.media?.cover?.url, API),
       hall: null,
       format: null,
       spokenLanguage,

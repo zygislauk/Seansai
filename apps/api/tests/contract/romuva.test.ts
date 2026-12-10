@@ -56,4 +56,17 @@ describe('Romuva (calendar embedded in the ticket page)', () => {
     expect(screenings.map((screening) => screening.sourceScreeningId)).toEqual(['2']);
     expect(skipped).toHaveLength(1);
   });
+
+  test('completes a path to the event page, else links to the cinema’s site', async () => {
+    const page = `<script>$('#c').fullCalendar({ events: [
+      {"title":"Kopa","start":"2026-11-01 12:00","url":"/lt/e/3/kopa"},
+      {"title":"Kopa","start":"2026-11-01 18:00","url":"javascript:void(0)"}
+    ] });</script>`;
+    const { screenings } = await runOnBodies(romuvaAdapter, { [URL]: page }, NOW);
+
+    expect(screenings.map((screening) => screening.ticketUrl)).toEqual([
+      'https://bilietai.kcromuva.lt/lt/e/3/kopa',
+      'https://bilietai.kcromuva.lt',
+    ]);
+  });
 });

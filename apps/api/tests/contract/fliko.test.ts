@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { atlantisAdapter, garsasAdapter } from '../../src/sources/fliko/adapter.ts';
-import { findScreening, runOnFixtures } from '../helpers/adapters.ts';
+import { findScreening, runOnBodies, runOnFixtures } from '../helpers/adapters.ts';
 
 /** Capture instants of the Fliko fixtures (tests/fixtures/README.md). */
 const ATLANTIS_NOW = new Date('2026-10-30T17:45:40Z');
@@ -83,5 +83,25 @@ describe('Fliko sites (server-rendered movie pages)', () => {
       hall: 'Kino centro „Garsas“ salė',
       ticketUrl: 'https://bilietai.garsas.lt/kasa/seansas/a3150129-7637-4789-9e5d-a312e5896fd3',
     });
+  });
+
+  test('leaves out a poster that is not a web address and an empty genre', async () => {
+    const list = '<a href="/filmai/kopa">Kopa</a>';
+    const page = `<h1>Kopa</h1>
+      <img alt="Kopa" src="data:image/png;base64,AAAA">
+      <span class="middot-separator">N-13</span><span class="middot-separator"> </span>
+      <span class="middot-separator">Veiksmo</span>
+      <time datetime="2026-12-15"></time>
+      <a href="/kasa/seansas/abc"><time datetime="18:30">18:30</time></a>`;
+    const { screenings } = await runOnBodies(
+      atlantisAdapter,
+      {
+        'https://atlantiscinemas.lt/filmai': list,
+        'https://atlantiscinemas.lt/filmai/kopa': page,
+      },
+      ATLANTIS_NOW,
+    );
+
+    expect(screenings[0]).toMatchObject({ posterUrl: null, genres: ['Veiksmo'] });
   });
 });

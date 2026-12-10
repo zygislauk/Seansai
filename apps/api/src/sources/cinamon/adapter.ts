@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { SourceRequestError } from '../../lib/errors.ts';
 import { instantFromLocal, todayIn } from '../../lib/time.ts';
 import { lastListedDate } from '../horizon.ts';
-import { ageRatingOf, dubbingOf, formatOf, languageOf } from '../parse.ts';
+import { ageRatingOf, dubbingOf, formatOf, genresOf, languageOf, webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter, SourceScreening } from '../types.ts';
 
 /**
@@ -78,8 +78,8 @@ function toScreening(session: Session, cinemaId: string): SourceScreening {
     year: null,
     durationMinutes: film.runtime ?? null,
     ageRating: ageRatingOf(film.rating),
-    genres: film.genre ? [film.genre.name] : [],
-    posterUrl: film.poster || null,
+    genres: genresOf([film.genre?.name]),
+    posterUrl: webUrlOf(film.poster, API),
     hall: session.screen_name?.trim() || null,
     format: session.is_3d ? '3D' : formatOf(attribute(session, 'movie-type')),
     spokenLanguage,

@@ -4,9 +4,11 @@ import {
   ageRatingOf,
   dubbingOf,
   formatOf,
+  genresOf,
   hoursAndMinutesOf,
   languageOf,
   minutesOf,
+  webUrlOf,
 } from '../../src/sources/parse.ts';
 
 describe('formatOf', () => {
@@ -123,6 +125,39 @@ describe('dubbingOf', () => {
         subtitleLanguage: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe('webUrlOf', () => {
+  const base = 'https://vuekinas.lt/data/filmswithshowings/1001';
+
+  test('keeps a full address and completes a path against the address it came from', () => {
+    expect(webUrlOf('https://media.vuekinas.lt/a.jpg', base)).toBe(
+      'https://media.vuekinas.lt/a.jpg',
+    );
+    expect(webUrlOf(' /-/media/kopa-3/dune.jpg?h=472 ', base)).toBe(
+      'https://vuekinas.lt/-/media/kopa-3/dune.jpg?h=472',
+    );
+    expect(webUrlOf('//cdn.example.lt/a.jpg', base)).toBe('https://cdn.example.lt/a.jpg');
+  });
+
+  test('gives null for anything that cannot be a web address', () => {
+    expect(webUrlOf(null, base)).toBeNull();
+    expect(webUrlOf(undefined, base)).toBeNull();
+    expect(webUrlOf('   ', base)).toBeNull();
+    expect(webUrlOf('data:image/png;base64,AAAA', base)).toBeNull();
+    expect(webUrlOf('javascript:alert(1)', base)).toBeNull();
+    expect(webUrlOf('mailto:info@kino.lt', base)).toBeNull();
+    expect(webUrlOf('https://', base)).toBeNull();
+  });
+});
+
+describe('genresOf', () => {
+  test('trims names and leaves out empty and repeated ones', () => {
+    expect(genresOf([' Drama ', '', '  ', null, undefined, 'Komedija', 'Drama'])).toEqual([
+      'Drama',
+      'Komedija',
+    ]);
   });
 });
 

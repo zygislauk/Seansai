@@ -63,6 +63,13 @@ type SourceScreening = {
    `apps/api/src/sources/horizon.ts`). An adapter that asks its source for a date range asks for
    exactly these days; the refresh job drops any screening after the last one, whichever adapter
    returned it.
+6. Because one invalid screening fails the whole source (rule 1), an adapter never passes a
+   source's own values through unchecked where a small change on the cinema's side would break the
+   schema. Addresses go through `webUrlOf` (`apps/api/src/sources/parse.ts`), which completes a
+   path against the address it came from: a `posterUrl` that still isn't a web address becomes
+   `null`, and a `ticketUrl` falls back to the film's page or the cinema's site. Genre names go
+   through `genresOf`, which drops empty names. In December 2026 Vue began giving some posters as
+   paths, and every Vue refresh failed for three days.
 
 ## Adapters in v1
 

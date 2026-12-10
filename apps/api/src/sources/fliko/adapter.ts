@@ -1,7 +1,16 @@
 import { load, type CheerioAPI } from 'cheerio';
 import { SourceRequestError } from '../../lib/errors.ts';
 import { instantFromLocal } from '../../lib/time.ts';
-import { absoluteUrl, ageRatingOf, dubbingOf, formatOf, languageOf, minutesOf } from '../parse.ts';
+import {
+  absoluteUrl,
+  ageRatingOf,
+  dubbingOf,
+  formatOf,
+  genresOf,
+  languageOf,
+  minutesOf,
+  webUrlOf,
+} from '../parse.ts';
 import type {
   AdapterContext,
   AdapterResult,
@@ -58,10 +67,12 @@ function movieOf($: CheerioAPI, pageUrl: string): Movie | null {
     originalTitle: heading.next('h2').text().trim() || null,
     durationMinutes: details.map(minutesOf).find((minutes) => minutes !== null) ?? null,
     ageRating: details.map(ageRatingOf).find((rating) => rating !== null) ?? null,
-    genres: details.filter(
-      (item) => minutesOf(item) === null && ageRatingOf(item) === null && item !== 'Nenurodyta',
+    genres: genresOf(
+      details.filter(
+        (item) => minutesOf(item) === null && ageRatingOf(item) === null && item !== 'Nenurodyta',
+      ),
     ),
-    posterUrl: poster ? absoluteUrl(poster, pageUrl) : null,
+    posterUrl: webUrlOf(poster, pageUrl),
   };
 }
 

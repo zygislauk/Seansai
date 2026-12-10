@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SourceResponseError } from '../../lib/errors.ts';
 import { instantFromLocal } from '../../lib/time.ts';
+import { webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter } from '../types.ts';
 
 /**
@@ -80,7 +81,7 @@ export const romuvaAdapter: SourceAdapter = {
         spokenLanguage: null,
         subtitleLanguage: null,
         isDubbed: null,
-        ticketUrl: url || cinema.websiteUrl,
+        ticketUrl: webUrlOf(url, URL) ?? cinema.websiteUrl,
       });
     }
     return result;
