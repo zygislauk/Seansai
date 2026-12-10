@@ -159,3 +159,32 @@ export function dubbingOf(facts: DubbingFacts): boolean | null {
 export function absoluteUrl(href: string, base: string): string {
   return new URL(href, base).toString();
 }
+
+/**
+ * A web address a source gave, as the full http(s) address the screening contract requires: a
+ * path is completed against `base`, the address it came from, and anything that still isn't a
+ * web address gives null. The refresh rejects a whole source for one invalid screening, so an
+ * adapter must never pass a source's address through unchecked: in December 2026 Vue began
+ * giving some posters as paths, and every Vue refresh failed for three days.
+ */
+export function webUrlOf(value: string | null | undefined, base: string): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  try {
+    const url = new URL(text, base);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.hostname === '') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Genre names, trimmed, without empty or repeated ones (an empty name fails the contract). */
+export function genresOf(names: Iterable<string | null | undefined>): string[] {
+  const genres = new Set<string>();
+  for (const name of names) {
+    const genre = name?.trim();
+    if (genre) genres.add(genre);
+  }
+  return [...genres];
+}

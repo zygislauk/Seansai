@@ -133,6 +133,22 @@ describe('Cinamon Mega edge cases', () => {
     expect(screenings.map((item) => item.sourceScreeningId)).toEqual(['1', '2']);
   });
 
+  test('completes a poster path, leaves out a poster that is not a web address and an empty genre', async () => {
+    const filmOf = async (film: Record<string, unknown>) => {
+      const today = { ...session(1, '2026-10-30 20:00:00'), film: { name: 'Kopa', ...film } };
+      const body = JSON.stringify({ sessions: { a: [today] }, calendar_dates: [] });
+      const { screenings } = await runOnBodies(cinamonAdapter, { [HOME]: body }, NOW);
+      return screenings[0];
+    };
+
+    await expect(filmOf({ poster: '/api/page/film-poster?film_id=1' })).resolves.toMatchObject({
+      posterUrl: 'https://cinamonkino.com/api/page/film-poster?film_id=1',
+    });
+    await expect(
+      filmOf({ poster: 'data:image/png;base64,AAAA', genre: { name: ' ' } }),
+    ).resolves.toMatchObject({ posterUrl: null, genres: [] });
+  });
+
   test('a date that answers with something other than sessions fails the refresh', async () => {
     const bodies = { [HOME]: home(['2026-10-31']), [dateUrl('2026-10-31')]: '{"error":"x"}' };
 

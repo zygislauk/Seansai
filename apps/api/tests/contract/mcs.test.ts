@@ -162,6 +162,36 @@ describe('MCS edge cases', () => {
     expect(screenings[0]).toMatchObject({ format: '3D', year: null, ageRating: null, genres: [] });
   });
 
+  test('completes a poster path against the feed and leaves out one that is not a web address', async () => {
+    const posterOf = async (image: string) => {
+      const images = { EventMediumImagePortrait: image, EventLargeImagePortrait: '' };
+      const { screenings } = await runOnBodies(adapter, { [url]: show({ Images: images }) }, NOW);
+      return screenings[0]?.posterUrl;
+    };
+
+    await expect(posterOf('/images/late-show.jpg')).resolves.toBe(
+      'https://mcs.test/images/late-show.jpg',
+    );
+    await expect(posterOf('javascript:void(0)')).resolves.toBeNull();
+  });
+
+  test('takes the first ticket link that is a web address, else the cinema’s site', async () => {
+    const ticketOf = async (fields: Record<string, unknown>) => {
+      const { screenings } = await runOnBodies(adapter, { [url]: show(fields) }, NOW);
+      return screenings[0]?.ticketUrl;
+    };
+
+    await expect(ticketOf({ ShowURL: '/websales/show/1' })).resolves.toBe(
+      'https://mcs.test/websales/show/1',
+    );
+    await expect(
+      ticketOf({ ShowURL: 'javascript:void(0)', EventURL: 'https://mcs.test/event/7' }),
+    ).resolves.toBe('https://mcs.test/event/7');
+    await expect(ticketOf({ ShowURL: 'mailto:x@mcs.test', EventURL: '' })).resolves.toBe(
+      'https://www.apollokinas.lt',
+    );
+  });
+
   test('skips a show without a valid start time instead of failing the source', async () => {
     const { screenings, skipped } = await runOnBodies(
       adapter,

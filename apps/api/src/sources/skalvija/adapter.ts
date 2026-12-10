@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SourceResponseError } from '../../lib/errors.ts';
-import { ageRatingOf, dubbingOf, hoursAndMinutesOf, languageOf } from '../parse.ts';
+import { ageRatingOf, dubbingOf, hoursAndMinutesOf, languageOf, webUrlOf } from '../parse.ts';
 import type { AdapterContext, AdapterResult, SourceAdapter, SourceScreening } from '../types.ts';
 
 /**
@@ -84,7 +84,7 @@ function toScreening(
   if (title === '') return null;
   const originalTitle = event?.title_originalo_kalba?.trim() || null;
   const facts = parseInfoline(event?.infoline ?? '');
-  const filmPage = event?.link ? `${SITE}${event.link}` : SITE;
+  const filmPage = webUrlOf(event?.link, SITE) ?? SITE;
   return {
     sourceScreeningId: show._id,
     cinemaId,
@@ -96,7 +96,7 @@ function toScreening(
     durationMinutes: facts.durationMinutes,
     ageRating: facts.ageRating,
     genres: [],
-    posterUrl: event?.mainimg || null,
+    posterUrl: webUrlOf(event?.mainimg, SITE),
     hall: null,
     format: null,
     spokenLanguage: facts.spokenLanguage,
@@ -107,7 +107,7 @@ function toScreening(
       spokenLanguage: facts.spokenLanguage,
       subtitleLanguage: facts.subtitleLanguage,
     }),
-    ticketUrl: show.url || filmPage,
+    ticketUrl: webUrlOf(show.url, SITE) ?? filmPage,
   };
 }
 

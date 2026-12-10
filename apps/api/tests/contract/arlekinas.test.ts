@@ -144,7 +144,7 @@ describe('Arlekinas (the site’s JSON API)', () => {
 
   test.each([
     ['an empty address', { cover: { url: '' } }],
-    ['a relative address', { cover: { url: '/storage/1/cover.webp' } }],
+    ['an address that is not a web address', { cover: { url: 'javascript:void(0)' } }],
     ['media in another form', []],
   ])('keeps a film with an unusable poster: %s', async (_case, media) => {
     const { screenings, skipped } = await runOnBodies(
@@ -155,6 +155,24 @@ describe('Arlekinas (the site’s JSON API)', () => {
 
     expect(skipped).toEqual([]);
     expect(screenings[0]?.posterUrl).toBeNull();
+  });
+
+  test('completes a poster path against the API', async () => {
+    const media = { cover: { url: '/storage/1/cover.webp' } };
+    const { screenings } = await runOnBodies(arlekinasAdapter, bodies([{ ...film, media }]), NOW);
+
+    expect(screenings[0]?.posterUrl).toBe('https://api.kinasarlekinas.lt/storage/1/cover.webp');
+  });
+
+  test('leaves out empty genre names', async () => {
+    const page = attributes({ Žanras: [' Drama ', '', 'Drama'] });
+    const { screenings } = await runOnBodies(
+      arlekinasAdapter,
+      bodies([film], { [`${API}/posts/find/filmas-1`]: page }),
+      NOW,
+    );
+
+    expect(screenings[0]?.genres).toEqual(['Drama']);
   });
 
   test('takes a title marked as dubbed at its word', async () => {

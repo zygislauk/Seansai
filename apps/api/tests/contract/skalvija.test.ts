@@ -81,4 +81,29 @@ describe('Skalvija (WordPress JSON)', () => {
 
     expect(screenings[0]).toMatchObject({ title: 'Repertuarinis seansas', originalTitle: null });
   });
+
+  test('completes paths, falls back to the film page, and leaves out a poster that is not a web address', async () => {
+    const screeningOf = async (url: string, event: Record<string, unknown>) => {
+      const body = JSON.stringify({
+        shows: [{ _id: '1', start_date: 1793377800, eventid: 7, title: [], url }],
+        events: [{ _id: 7, title: 'Kopa', ...event }],
+      });
+      const { screenings } = await runOnBodies(skalvijaAdapter, { [URL]: body }, NOW);
+      return screenings[0];
+    };
+
+    await expect(
+      screeningOf('/kasa/seansas/x', { mainimg: '/wp-content/kopa.webp', link: '/renginiai/kopa' }),
+    ).resolves.toMatchObject({
+      ticketUrl: 'https://skalvija.lt/kasa/seansas/x',
+      posterUrl: 'https://skalvija.lt/wp-content/kopa.webp',
+    });
+    // A full address as the film's link is used as it is, not appended to the site.
+    await expect(
+      screeningOf('javascript:void(0)', {
+        mainimg: 'data:image/png;base64,AAAA',
+        link: 'https://skalvija.lt/renginiai/kopa',
+      }),
+    ).resolves.toMatchObject({ ticketUrl: 'https://skalvija.lt/renginiai/kopa', posterUrl: null });
+  });
 });
