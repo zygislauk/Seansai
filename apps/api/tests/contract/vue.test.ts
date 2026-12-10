@@ -1,9 +1,43 @@
 import { describe, expect, test } from 'vitest';
 import { vueAdapter } from '../../src/sources/vue/adapter.ts';
-import { findScreening, runOnFixtures } from '../helpers/adapters.ts';
+import { findScreening, runOnBodies, runOnFixtures } from '../helpers/adapters.ts';
 
 /** Capture instant of the Vue fixture (tests/fixtures/README.md). */
 const NOW = new Date('2026-10-30T17:39:50Z');
+const FEED_URL = 'https://vuekinas.lt/data/filmswithshowings/1001';
+
+/** The Dune entry from Vue's feed of 2026-12-10, trimmed to one showing. */
+function duneFilm(imagePoster: string | null) {
+  return {
+    title: 'KOPA: TREČIA DALIS (Dune: Part Three)',
+    title_orginal: 'Dune: Part Three',
+    image_poster: imagePoster,
+    info_runningtime: '150 min.',
+    info_age: 'N-13',
+    genres: { names: [{ name: 'Nuotykių' }, { name: 'Veiksmo' }, { name: 'Fantastinis' }] },
+    showings: [
+      {
+        date_time: '2026-12-15',
+        times: [
+          {
+            session_id: '211491',
+            time: '18:30',
+            screen_type: '2D',
+            screen_number: '5',
+            hidden: false,
+            link: '/pirkti-bilieta/santrauka/1001/4292/211491',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+async function posterOf(imagePoster: string | null): Promise<string | null> {
+  const body = JSON.stringify({ films: [duneFilm(imagePoster)] });
+  const { screenings } = await runOnBodies(vueAdapter, { [FEED_URL]: body }, NOW);
+  return findScreening(screenings, '211491').posterUrl;
+}
 
 describe('Vue (films with showings)', () => {
   test('reads every showing of cinema 1001', async () => {
@@ -48,5 +82,18 @@ describe('Vue (films with showings)', () => {
 
     expect(titles).toContain('KLYK! SIAUBO maratonas');
     expect(titles).toContain('Bado žaidynės: aukų dienai auštant');
+  });
+
+  // Since 2026-12-07 some films give a path on Vue's site instead of a full address.
+  test('resolves a poster path against Vue’s site', async () => {
+    await expect(
+      posterOf('/-/media/mk-lt/filmai/kopa-3/dune3_lt_1080x1920.jpg?h=472'),
+    ).resolves.toBe('https://vuekinas.lt/-/media/mk-lt/filmai/kopa-3/dune3_lt_1080x1920.jpg?h=472');
+  });
+
+  test('leaves out a poster that is not a web address rather than failing the cinema', async () => {
+    await expect(posterOf('data:image/png;base64,AAAA')).resolves.toBeNull();
+    await expect(posterOf('')).resolves.toBeNull();
+    await expect(posterOf(null)).resolves.toBeNull();
   });
 });

@@ -42,6 +42,21 @@ type Film = z.infer<typeof FilmSchema>;
 
 const BodySchema = z.object({ films: z.array(z.unknown()) });
 
+/**
+ * The poster's full address. Since 2026-12-07 some films give a path on Vue's site
+ * (`/-/media/…`) instead of a full address. Anything that still isn't an http(s) address is left
+ * out, because one bad poster would otherwise fail validation for the whole cinema.
+ */
+function posterUrlOf(imagePoster: string | null | undefined): string | null {
+  if (!imagePoster) return null;
+  try {
+    const url = new globalThis.URL(imagePoster, SITE);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** "ABSOLIUTUS BLOGIS (Resident Evil)" → "ABSOLIUTUS BLOGIS" when the brackets hold the original. */
 function localTitle(title: string, originalTitle: string | null): string {
   const match = /^(.+?)\s*\(\s*([^()]+?)\s*\)\s*$/.exec(title);
@@ -88,7 +103,7 @@ export const vueAdapter: SourceAdapter = {
             durationMinutes: minutesOf(film.info_runningtime),
             ageRating: ageRatingOf(film.info_age),
             genres: film.genres?.names.map((genre) => genre.name) ?? [],
-            posterUrl: film.image_poster || null,
+            posterUrl: posterUrlOf(film.image_poster),
             hall: screen_number ? `${screen_number} salė` : null,
             format: formatOf(screen_type),
             spokenLanguage: null,
