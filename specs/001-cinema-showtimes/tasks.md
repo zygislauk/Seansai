@@ -274,7 +274,17 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 - [X] T108 Include Arlekinas in `apps/api/tests/integration/matching-fixtures.test.ts`, with a check that its screenings join the movies other cinemas list. Merge *Čarlis ir Harper*'s two years in `apps/api/src/matching/aliases.json`, which applies only where one of the two rows doesn't exist yet, as `apps/api/tests/unit/match.test.ts` pins
 - [X] T109 Update `README.md`, `apps/api/tests/fixtures/README.md` and this feature's `spec.md`, `plan.md`, `research.md`, `data-model.md` and `contracts/source-adapter.md`
 - [X] T110 Run all quality gates and a reviewer agent against `.specify/memory/constitution.md` (Constitution I), and fix what it finds. **Ask the owner to approve a PR**, wait for CI, and merge
-- [ ] T111 Right after the merge, run one refresh, because a source with no successful refresh counts as stale for visitors until then. The refresh updates the Mac's checkout by itself. Then confirm `arlekinas` is healthy in `/api/v1/health`, its screenings appear under Klaipėda, and `/lt/city/klaipeda` lists it. Check the match-review log for new pairs
+- [X] T111 Right after the merge, run one refresh, because a source with no successful refresh counts as stale for visitors until then. The refresh updates the Mac's checkout by itself. Then confirm `arlekinas` is healthy in `/api/v1/health`, its screenings appear under Klaipėda, and `/lt/city/klaipeda` lists it. Check the match-review log for new pairs *Checked 2026-12-17:* the daily refresh ran Arlekinas from the evening of the merge (2026-11-04), 43 successes and no failure since; healthy in `/api/v1/health`; Klaipėda counts 2 cinemas and `/lt/city/klaipeda` lists it. Its refreshes logged 7 pairs: *Yugly* under two other titles (no screenings, harmless), *Kjærast* kept apart correctly, and *Mylimas žmogus* and *Romualdas ir jūra* split on the site, which led to Phase 9
+
+---
+
+## Phase 9: Match years one apart (owner decision, 2026-12-17)
+
+**Purpose**: Stop films splitting across cinemas when the match-review log shows the same film, per [research.md §5](./research.md#5-movie-matching-across-cinemas-fr-005). Amends T028 and T029; adapters, the database, the API and the web app are unchanged
+
+- [X] T112 Tests first in `apps/api/tests/unit/match.test.ts`: years one apart match when running times are within 3 minutes, also through an English title; they stay apart (for review) when the times differ by more or one is unknown; two years apart stay apart; of several same-year movies sharing a title, the listing joins the only one within 15 minutes when every other one's time is known to differ, and decides nothing when times are close or unknown; confirmed failing
+- [X] T113 Implement both rules in `apps/api/src/matching/match.ts` so T112 passes, with no other change in how the fixture data matches (228 movies, no reviews, before and after); update `research.md` §5
+- [ ] T114 Merge the rows already split in production (*Romualdas ir jūra*, *Mylimas žmogus*, *Barakuda*, *Karčios šventės*, *Kerų karalystė*): a listing whose own movie exists keeps joining it, so neither these rules nor an alias can repair them. Needs its own approval before it writes to the production database
 
 ---
 
@@ -290,6 +300,7 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 - **Polish (Phase 6)**: depends on the stories it covers
 - **Hide 2D (Phase 7)**: depends on US1 and US3
 - **Add Arlekinas (Phase 8)**: depends on US1; independent of the rest
+- **Match years one apart (Phase 9)**: depends on Foundational (T029)
 
 ### Key task dependencies
 

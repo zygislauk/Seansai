@@ -274,6 +274,147 @@ describe('resolveMovie', () => {
     ]);
   });
 
+  // Cinemas disagree on a film's year by one: the festival premiere against the release.
+  describe('years one apart', () => {
+    const romualdas2025 = movie({
+      id: 'romualdas-ir-jura-2025',
+      matchKey: 'romualdas ir jura',
+      year: 2025,
+      durationMinutes: 74,
+    });
+    const romualdas = (overrides: Partial<Listing>) =>
+      listing({ title: 'Romualdas ir jūra', originalTitle: 'Romualdas ir jūra', ...overrides });
+
+    test('are the same film when the running times agree within 3 minutes', () => {
+      const result = resolveMovie(
+        romualdas({ year: 2026, durationMinutes: 77 }),
+        [romualdas2025],
+        [],
+      );
+
+      expect(result.movie.id).toBe('romualdas-ir-jura-2025');
+      expect(result.reviews).toEqual([]);
+    });
+
+    test('also through another shared title, such as an English one', () => {
+      const result = resolveMovie(
+        listing({
+          title: 'Romualdas ir jūra',
+          originalTitle: null,
+          englishTitle: 'Under the Red Light',
+          year: 2026,
+          durationMinutes: 73,
+        }),
+        [{ ...romualdas2025, keys: ['romualdas ir jura'] }],
+        [],
+      );
+
+      expect(result.movie.id).toBe('romualdas-ir-jura-2025');
+    });
+
+    test('stay apart, for review, when the running times differ by more than 3 minutes', () => {
+      const result = resolveMovie(
+        romualdas({ year: 2026, durationMinutes: 78 }),
+        [romualdas2025],
+        [],
+      );
+
+      expect(result.movie.id).toBe('romualdas-ir-jura-2026');
+      expect(result.reviews).toEqual([
+        {
+          matchKey: 'romualdas ir jura',
+          movieIdA: 'romualdas-ir-jura-2025',
+          movieIdB: 'romualdas-ir-jura-2026',
+          reason: 'year 2025 vs 2026',
+        },
+      ]);
+    });
+
+    test('stay apart when a running time is unknown', () => {
+      const result = resolveMovie(
+        romualdas({ year: 2026, durationMinutes: null }),
+        [romualdas2025],
+        [],
+      );
+
+      expect(result.movie.id).toBe('romualdas-ir-jura-2026');
+      expect(result.reviews).toHaveLength(1);
+    });
+
+    test('but two years apart is another film, even with the same running time', () => {
+      const result = resolveMovie(
+        romualdas({ year: 2027, durationMinutes: 74 }),
+        [romualdas2025],
+        [],
+      );
+
+      expect(result.movie.id).toBe('romualdas-ir-jura-2027');
+      expect(result.reviews).toHaveLength(1);
+    });
+  });
+
+  describe('when several movies of the listing’s year share a title', () => {
+    // "Mylimas žmogus" is the Lithuanian title of El ser querido; Kjærast is "Beloved" in English.
+    const elSerQuerido = movie({
+      id: 'el-ser-querido-2026',
+      matchKey: 'el ser querido',
+      keys: ['el ser querido', 'mylimas zmogus'],
+      year: 2026,
+      durationMinutes: 135,
+    });
+    const kjaerast = movie({
+      id: 'kjaerast-2026',
+      matchKey: 'kjaerast',
+      keys: ['kjaerast', 'mylimasis', 'beloved'],
+      year: 2026,
+      durationMinutes: 113,
+    });
+    const theBeloved = (durationMinutes: number | null) =>
+      listing({
+        title: 'Mylimas žmogus',
+        originalTitle: null,
+        englishTitle: 'The Beloved',
+        year: 2026,
+        durationMinutes,
+      });
+
+    test('joins the only one whose running time is within 15 minutes', () => {
+      const result = resolveMovie(theBeloved(135), [elSerQuerido, kjaerast], []);
+
+      expect(result.movie.id).toBe('el-ser-querido-2026');
+      expect(result.reviews).toEqual([]);
+    });
+
+    test('does not guess when the running times do not tell them apart', () => {
+      const result = resolveMovie(
+        theBeloved(124),
+        [elSerQuerido, { ...kjaerast, durationMinutes: 120 }],
+        [],
+      );
+
+      expect(result.movie.id).toBe('beloved-2026');
+      expect(result.reviews).toHaveLength(2);
+    });
+
+    test('does not guess when another one’s running time is unknown', () => {
+      const result = resolveMovie(
+        theBeloved(135),
+        [elSerQuerido, { ...kjaerast, durationMinutes: null }],
+        [],
+      );
+
+      expect(result.movie.id).toBe('beloved-2026');
+      expect(result.reviews).toHaveLength(2);
+    });
+
+    test('does not guess when the listing has no running time', () => {
+      const result = resolveMovie(theBeloved(null), [elSerQuerido, kjaerast], []);
+
+      expect(result.movie.id).toBe('beloved-2026');
+      expect(result.reviews).toHaveLength(2);
+    });
+  });
+
   describe('alias file', () => {
     test("the real file merges Garsas's Sunday showing of The Cat in the Hat into the film", () => {
       const film = {
