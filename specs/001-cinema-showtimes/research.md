@@ -218,8 +218,22 @@ nine small sources.
    contradicts it: production years equal when both are known; otherwise durations within
    **15 minutes** when both are known (Vue lists running times 11–13 minutes shorter than
    Apollo's, apparently without ads); a listing with neither (Romuva) matches on the title alone.
-4. Everything else stays a **separate movie**; pairs that share a title but conflict on year or
-   duration, or that would match more than one movie, are written to the **match-review log**.
+   *Since 2026-12-17*, years **one apart** also match when both running times are known and
+   within **3 minutes**: cinemas give either the festival premiere's year or the release's (see
+   below).
+4. When a listing matches **several** movies, it joins the one whose running time is within
+   15 minutes of its own if every other one's running time is known to differ by more (a shared
+   Lithuanian title can name two films of the same year). Otherwise it stays a **separate movie**.
+   Pairs that share a title but conflict on year or duration, or that would match more than one
+   movie, are written to the **match-review log**.
+
+*Owner decision 2026-12-17*: the review log showed films split across cinemas only because their
+years differed by one (*Romualdas ir jūra* 2025/2026, *Barakuda* 2026/2027, *Karčios šventės*
+2025/2026; every entry in the alias file until then was the same case), and *Mylimas žmogus*
+(El ser querido, 135 min) split because Kjærast (113 min) is called "Beloved" in English. A remake
+a year later with the same running time is not a realistic risk; Vue's running times, 11–13 minutes
+shorter, still need an equal year. Rows already split in the database stay split: a listing whose
+own movie exists joins it before any rule or alias is consulted.
 
 *Owner decision 2026-10-30*: "the same movie shouldn't appear twice" — matching uses the English
 title where available and shared titles in any language, instead of only the original title. On

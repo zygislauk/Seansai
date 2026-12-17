@@ -42,6 +42,12 @@ export type Resolution = {
 
 /** Cinemas list running times with or without ads and trailers: Vue's run 11–13 minutes shorter than Apollo's. */
 const DURATION_TOLERANCE_MINUTES = 15;
+/**
+ * Cinemas give a film's year one apart (the festival premiere against the release), so years one
+ * apart still match when the running times agree this closely. That is close enough to rule out
+ * a remake, and too close for Vue's shorter running times, which keep needing an equal year.
+ */
+const NEAR_YEAR_DURATION_TOLERANCE_MINUTES = 3;
 
 /**
  * Ids must fit in an address and be a file name in the page snapshot, which allows 255 bytes. Any
@@ -67,17 +73,50 @@ export function movieIdOf(matchKey: string, year: number | null): string {
 }
 
 /**
- * For two listings that share a title (research.md §5): known production years must be equal;
- * when a year is missing, known durations must be within 15 minutes. Nothing known to contradict
- * the shared title (e.g. Romuva publishes only titles) counts as a match, because the same movie
- * appearing twice is the more common mistake.
+ * For two listings that share a title (research.md §5): known production years must be equal, or
+ * one apart with running times within 3 minutes; when a year is missing, known durations must be
+ * within 15 minutes. Nothing known to contradict the shared title (e.g. Romuva publishes only
+ * titles) counts as a match, because the same movie appearing twice is the more common mistake.
  */
 function isConfidentMatch(listing: Listing, candidate: MovieIdentity): boolean {
-  if (listing.year !== null && candidate.year !== null) return listing.year === candidate.year;
-  if (listing.durationMinutes === null || candidate.durationMinutes === null) return true;
-  return (
-    Math.abs(listing.durationMinutes - candidate.durationMinutes) <= DURATION_TOLERANCE_MINUTES
-  );
+  if (listing.year !== null && candidate.year !== null) {
+    if (listing.year === candidate.year) return true;
+    const gap = durationGap(listing, candidate);
+    return (
+      Math.abs(listing.year - candidate.year) === 1 &&
+      gap !== null &&
+      gap <= NEAR_YEAR_DURATION_TOLERANCE_MINUTES
+    );
+  }
+  const gap = durationGap(listing, candidate);
+  return gap === null || gap <= DURATION_TOLERANCE_MINUTES;
+}
+
+/** Minutes between the two running times, or null when either is unknown. */
+function durationGap(listing: Listing, candidate: MovieIdentity): number | null {
+  if (listing.durationMinutes === null || candidate.durationMinutes === null) return null;
+  return Math.abs(listing.durationMinutes - candidate.durationMinutes);
+}
+
+/**
+ * Of several movies that match, the one whose running time agrees with the listing's when every
+ * other one's running time is known to differ: a shared title can be two films of the same year
+ * ("Mylimas žmogus" is El ser querido, "Beloved" is Kjærast), and the running time tells them
+ * apart. A movie with no running time could be either, so then nothing is decided.
+ */
+function soleAgreeingDuration(
+  listing: Listing,
+  confident: readonly MovieIdentity[],
+): MovieIdentity | undefined {
+  const agrees = (candidate: MovieIdentity) => {
+    const gap = durationGap(listing, candidate);
+    return gap === null ? null : gap <= DURATION_TOLERANCE_MINUTES;
+  };
+  const agreeing = confident.filter((candidate) => agrees(candidate) === true);
+  const differing = confident.filter((candidate) => agrees(candidate) === false);
+  return agreeing.length === 1 && agreeing.length + differing.length === confident.length
+    ? agreeing[0]
+    : undefined;
 }
 
 function conflictReason(listing: Listing, candidate: MovieIdentity): string {
@@ -146,6 +185,8 @@ export function resolveMovie(
 
   const [onlyConfident, ...otherConfident] = confident;
   if (onlyConfident && otherConfident.length === 0) return joinExisting(onlyConfident);
+  const byDuration = soleAgreeingDuration(listing, confident);
+  if (byDuration) return joinExisting(byDuration);
 
   const reviews: MatchReview[] = [
     ...conflicting.map((candidate) => ({
