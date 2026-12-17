@@ -47,7 +47,7 @@ const EnvSchema = z
   })
   .refine((env) => env.SOURCES_MODE === 'fixtures' || env.SEANSAI_CONTACT !== undefined, {
     path: ['SEANSAI_CONTACT'],
-    message: 'is required in live mode (it is sent in the User-Agent so cinemas can reach us)',
+    error: 'is required in live mode (it is sent in the User-Agent so cinemas can reach us)',
   });
 
 export type Config = {
