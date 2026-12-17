@@ -64,7 +64,9 @@ export default defineConfig({
     },
     {
       // Vue's refresh fails and last succeeded 4 hours ago: resilience.spec.ts (FR-015).
-      command: `node apps/api/src/main.ts & npm run dev -w @seansai/web -- --port ${String(RESILIENCE_PORT)} & wait`,
+      // --bypass-lock: Vite refuses a second development server for the same project unless told
+      // that it's meant, and this one runs beside the first on purpose.
+      command: `node apps/api/src/main.ts & npm run dev -w @seansai/web -- --port ${String(RESILIENCE_PORT)} --bypass-lock & wait`,
       cwd: '../..',
       env: {
         SOURCES_MODE: 'fixtures',

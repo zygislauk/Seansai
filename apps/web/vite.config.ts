@@ -70,6 +70,8 @@ export default defineConfig(({ isPreview, isSsrBuild }) => ({
   build: {
     // One stylesheet, linked from every page, so a snapshot is styled before any script runs.
     cssCodeSplit: false,
+    // Builds into different folders may run at once (the end-to-end tests run two), which is why
+    // the build script passes --bypass-lock: Vite otherwise refuses a second build of the project.
     outDir: `${process.env.BUILD_OUT_DIR ?? 'dist'}${isSsrBuild ? '-prerender' : ''}`,
     // The page renderer only ever runs during the build, so it has no use for these.
     copyPublicDir: !isSsrBuild,
