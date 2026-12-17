@@ -58,6 +58,12 @@ function entryAt(encodedPath: string) {
 
 export default defineConfig(({ isPreview, isSsrBuild }) => ({
   plugins: [react(), previewDirectoryPages()],
+  define: {
+    // Vercel sets VERCEL=1 while it builds. Only its hosts serve /_vercel/insights, which Web
+    // Analytics loads its script from: elsewhere (the Docker image, `vite preview` in end-to-end
+    // tests) that script would be a 404 in the console.
+    'import.meta.env.VERCEL_ANALYTICS': JSON.stringify(process.env.VERCEL === '1'),
+  },
   // The development server needs its fallback to index.html; the preview serves a built snapshot,
   // where an unknown address must stay a 404.
   appType: isPreview ? 'mpa' : 'spa',

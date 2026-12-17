@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import { Analytics } from '@vercel/analytics/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   cities,
@@ -9,6 +10,8 @@ import {
   movies,
   TODAY,
 } from '../helpers/mock-api.ts';
+
+vi.mock('@vercel/analytics/react', () => ({ Analytics: vi.fn(() => null) }));
 
 /** `main.tsx` starts the app when it's imported, so each test imports its own copy. */
 const startApp = () => import('../../src/main.tsx');
@@ -64,7 +67,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   window.localStorage.clear();
   document.cookie = 'seansai_lang=; Max-Age=0; Path=/';
   document.body.replaceChildren();
@@ -155,4 +160,31 @@ test('writes no language cookie for someone who never chose a language', async (
 
   expect(await screen.findByRole('heading', { name: 'Zuikis' })).toBeInTheDocument();
   expect(document.cookie).toBe('');
+});
+
+// A stubbed value has to be a string; the build defines a boolean. Either way only truthiness counts.
+test('starts Web Analytics in a build made on Vercel, and the snapshot still takes over cleanly', async () => {
+  vi.stubEnv('VERCEL_ANALYTICS', 'true');
+  const heading = await writeSnapshot('/lt/');
+  mockApi();
+
+  await startApp();
+
+  await waitFor(() => {
+    expect(Analytics).toHaveBeenCalled();
+  });
+  expect(heading.isConnected).toBe(true);
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+test('leaves Web Analytics off in any other build', async () => {
+  vi.stubEnv('VERCEL_ANALYTICS', undefined);
+  window.history.pushState({}, '', '/lt/');
+  document.body.innerHTML = '<div id="root"></div>';
+  mockApi();
+
+  await startApp();
+
+  expect(await screen.findByRole('heading', { name: 'Zuikis' })).toBeInTheDocument();
+  expect(Analytics).not.toHaveBeenCalled();
 });
