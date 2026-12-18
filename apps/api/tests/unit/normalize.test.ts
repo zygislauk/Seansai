@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  labelPartKeysOf,
   matchKeyOf,
   normalizeTitle,
   titleKeysOf,
@@ -178,16 +179,47 @@ describe('titleKeysOf', () => {
     ]);
   });
 
-  test('ignores the programme Fliko cinemas add after a bar', () => {
-    expect(
-      titleKeysOf({ title: 'Aukso amžius | Scanorama', originalTitle: null, englishTitle: null }),
-    ).toEqual(['aukso amzius']);
-    expect(
-      titleKeysOf({
-        title: 'Septintasis antspaudas | Klasikos popietė',
-        originalTitle: null,
-        englishTitle: null,
-      }),
-    ).toEqual(['septintasis antspaudas']);
+  test('ignores Scanorama after a bar, but keeps any other part beside a bar', () => {
+    const keys = (title: string) => titleKeysOf({ title, originalTitle: null, englishTitle: null });
+    expect(keys('Aukso amžius | Scanorama')).toEqual(['aukso amzius']);
+    // The label can be on either side ("VTFF | Kino naktis", "Kino naktis | VTFF"), so the whole
+    // title is the key: the side before the bar would make every "VTFF | …" programme one movie.
+    expect(keys('Septintasis antspaudas | Klasikos popietė')).toEqual([
+      'septintasis antspaudas klasikos popiete',
+    ]);
+    expect(keys('VTFF | Kino naktis')).toEqual(['vtff kino naktis']);
+  });
+});
+
+describe('labelPartKeysOf', () => {
+  test.each([
+    ['Pasakos premjera: BARAKUDA', ['barakuda', 'pasakos premjera']],
+    ['Seansai su mažyliais:  Klubo vaikis', ['klubo vaikis', 'seansai su mazyliais']],
+    ['VTFF | Kino naktis', ['kino naktis', 'vtff']],
+    ['Kino naktis | VTFF', ['vtff', 'kino naktis']],
+    [
+      'VTFF27: Iš Kyjivo: 15 metų trumpajame kine',
+      [
+        'is kyjivo 15 metu trumpajame kine',
+        'vtff27',
+        '15 metu trumpajame kine',
+        'vtff27 is kyjivo',
+      ],
+    ],
+    ['Kopa: Trečia dalis', ['trecia dalis', 'kopa']],
+  ])('"%s" has the parts %j', (title, parts) => {
+    expect(labelPartKeysOf(title)).toEqual(parts);
+  });
+
+  test.each([
+    'Barakuda',
+    // A colon must be followed by a space, a bar surrounded by spaces.
+    'Opera 20:00',
+    'AC|DC',
+    // Named labels are dropped before splitting, so nothing is left to split.
+    'Šeimų sekmadienis: Rozė',
+    'Rozė | Scanorama',
+  ])('"%s" has no parts', (title) => {
+    expect(labelPartKeysOf(title)).toEqual([]);
   });
 });

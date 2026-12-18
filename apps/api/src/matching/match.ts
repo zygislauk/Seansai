@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { MatchReviewRecord, MovieIdentity, MovieRecord } from '../db/repository.ts';
-import { matchKeyOf, titleKeysOf, withoutSeriesLabel } from './normalize.ts';
+import { labelPartKeysOf, matchKeyOf, titleKeysOf, withoutSeriesLabel } from './normalize.ts';
 
 /** The movie details one source listing carries. */
 export type Listing = {
@@ -119,6 +119,37 @@ function soleAgreeingDuration(
     : undefined;
 }
 
+/**
+ * The one movie a part of a labelled title names ("Pasakos premjera: BARAKUDA" names Barakuda),
+ * for a listing whose whole titles name none. A part may be the label rather than the film, and
+ * labels are often short, common titles ("Kino naktis", "Tėvas"), so the running times must both
+ * be known and agree within 3 minutes, and known years must not contradict. A listing with no
+ * running time (Romuva publishes only titles) joins nothing this way. Nothing is logged for
+ * review: a part matching nothing, or more than one movie, is the usual case for a label.
+ */
+function soleMovieNamedByPart(
+  listing: Listing,
+  ownId: string,
+  existingMovies: readonly MovieIdentity[],
+  aliases: readonly Alias[],
+): MovieIdentity | undefined {
+  const partKeys = labelPartKeysOf(listing.title);
+  if (partKeys.length === 0) return undefined;
+  const agreeing = existingMovies
+    .filter((movie) => movie.keys.some((key) => partKeys.includes(key)))
+    .filter((candidate) => {
+      const alias = findAlias(aliases, ownId, candidate.id);
+      if (alias) return alias.resolution === 'merge';
+      const gap = durationGap(listing, candidate);
+      return (
+        gap !== null &&
+        gap <= NEAR_YEAR_DURATION_TOLERANCE_MINUTES &&
+        isConfidentMatch(listing, candidate)
+      );
+    });
+  return agreeing.length === 1 ? agreeing[0] : undefined;
+}
+
 function conflictReason(listing: Listing, candidate: MovieIdentity): string {
   if (listing.year !== null && candidate.year !== null) {
     return `year ${String(candidate.year)} vs ${String(listing.year)}`;
@@ -138,8 +169,8 @@ function findAlias(aliases: readonly Alias[], idA: string, idB: string): Alias |
 
 /**
  * Decides which movie a listing belongs to: an existing movie that shares one of its titles
- * (English, original or Lithuanian) and does not contradict it, else a new movie named after its
- * English title when known. Conflicts and ambiguities become a separate movie and are logged
+ * (English, original or Lithuanian) and does not contradict it, else one a part of a labelled
+ * title names, else a new movie named after its English title when known. Conflicts and ambiguities become a separate movie and are logged
  * for review (FR-005).
  */
 export function resolveMovie(
@@ -173,6 +204,10 @@ export function resolveMovie(
   );
   const sameIdentity = candidates.find((movie) => movie.id === ownId);
   if (sameIdentity) return joinExisting(sameIdentity);
+  if (candidates.length === 0) {
+    const namedByPart = soleMovieNamedByPart(listing, ownId, existingMovies, aliases);
+    if (namedByPart) return joinExisting(namedByPart);
+  }
 
   const confident: MovieIdentity[] = [];
   const conflicting: MovieIdentity[] = [];

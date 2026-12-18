@@ -233,6 +233,24 @@ nine small sources.
    Lithuanian title can name two films of the same year). Otherwise it stays a **separate movie**.
    Pairs that share a title but conflict on year or duration, or that would match more than one
    movie, are written to the **match-review log**.
+   *Since 2026-12-18*, a listing whose whole titles match no movie may join one that a **part** of
+   a labelled title names: the text after or before a ": " or " | " ("Pasakos premjera: BARAKUDA",
+   "Premjera Kaune | BARAKUDA", "VTFF27: Kino naktis"). A part can be the label rather than the
+   film, so this needs both running times known and within **3 minutes**, known years at most one
+   apart, and exactly one such movie; nothing is logged when the test fails. A part is never a
+   key of its own: the movie is named after the whole title. Listings without running times
+   (Romuva) never join this way.
+
+*Owner decision 2026-12-18*: cinemas put programme and event labels in front of titles ("Seansai
+su mažyliais:", "Filmai + virbalai:", "M1 kino premjera:", "VTFF27:"), so *Barakuda* was shown
+seven times and many festival programmes two to four times. The named labels (Scanorama, the
+Sunday series, "(EU)") could not keep up with new ones. Until then everything after " | " was
+also dropped, assuming "Film | Programme" as the Fliko sites write it; Romuva writes
+"VTFF | Programme", which made 16 different festival programmes one movie, `vtff`, listing each
+other's times. Only Scanorama is still dropped after a bar. On 2026-12-18 data the part rule joins
+31 labelled rows with upcoming screenings to their films, every one with the running time equal to the minute
+(the merge script repairs rows already split); a "Film | Series" title at Romuva, which joined
+the film by the part before the bar, now becomes a movie of its own.
 
 *Owner decision 2026-12-17*: the review log showed films split across cinemas only because their
 years differed by one (*Romualdas ir jūra* 2025/2026, *Barakuda* 2026/2027, *Karčios šventės*

@@ -300,6 +300,16 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 
 ---
 
+## Phase 11: Match titles with a programme label, and stop merging programmes behind one (2026-12-18)
+
+**Purpose**: Cinemas put programme and event labels around titles, so the same film was shown as several movies (*Barakuda* seven times: "Pasakos premjera: BARAKUDA", "M1 kino premjera: Barakuda", "Premjera Kaune | BARAKUDA", …), and Romuva's "VTFF | <programme>" titles made 16 festival programmes one movie, `vtff`, because everything after " | " was dropped. Amends T029 (matching); the database, the API and the web app are unchanged. Owner decision in `research.md` §5
+
+- [X] T120 Tests first in `apps/api/tests/unit/normalize.test.ts` and `match.test.ts`, then implement in `apps/api/src/matching/normalize.ts` and `match.ts`: a title with " | " keeps both sides in its key (only "| Scanorama" is still dropped); `labelPartKeysOf` gives the parts around each ": " and " | "; a listing whose whole titles match no movie joins the one movie a part names when both running times are known and within 3 minutes and known years are at most one apart, with nothing logged otherwise; aliases still apply. The fixture movie count moves from 235 to 234 (Pasaka's "Go3 premjera: Pamatysi viską" joins *Pamatysi viską*); update `research.md` §5
+- [ ] T121 Once T120 is deployed, merge the labelled rows with `apps/api/scripts/merge-movies.ts` (dry run passed on 2026-12-18 against production with T120's rule): 21 groups, 31 rows with upcoming screenings plus 2 empty leftovers from an earlier year (`filmai-virbalai-barakuda-2026`, `i-kina-su-augintiniu-barakuda-2026`) that would otherwise make the next listing match two movies. Not merged: Romuva's labelled rows (no running times), and Pasaka's "VTFF27: Festivalių favoritai…" (87 min) against Garsas's (92 min). **Applying it needs the owner's approval**, as it writes to the production database
+- [ ] T122 After the first refresh with T120, confirm Romuva's "VTFF | …" programmes are separate movies, `vtff` has no upcoming screenings, and no new match reviews appear
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -314,6 +324,7 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 - **Add Arlekinas (Phase 8)**: depends on US1; independent of the rest
 - **Match years one apart (Phase 9)**: depends on Foundational (T029)
 - **Fliko redesign and empty results (Phase 10)**: depends on US1 (T033, T063)
+- **Programme labels (Phase 11)**: depends on Foundational (T029); T121 and T122 need T120 deployed
 
 ### Key task dependencies
 
