@@ -39,7 +39,9 @@ source captured on a later day (Forum) simply starts on a later date.
   they ask for today + 90 days (`src/sources/horizon.ts`); each manifest was re-keyed to the new
   request, so the saved answers still hold only the first 14 days.
 - **Fliko sites** (Atlantis, Garsas) — each `urls.json` lists the movie list
-  plus eight movie pages; in fixture mode the other movies answer "not found" and are skipped.
+  plus nine movie pages; in fixture mode the other movies answer "not found" and are skipped.
+  Recaptured on 2026-12-18 after the sites' redesign of 2026-11-18; Atlantis's *Barakuda* page
+  has no screenings yet, on purpose.
   HTML fixtures are saved without their inline `<style>` contents (megabytes of CSS no adapter
   reads).
 - **Arlekinas** — `urls.json` lists the film list for the next 90 days plus each film on it, so
@@ -57,10 +59,10 @@ source captured on a later day (Forum) simply starts on a later date.
 | --- | --- |
 | apollo | 2026-10-30T17:39:42.136Z |
 | arlekinas | 2026-11-04T12:49:46.395Z |
-| atlantis | 2026-10-30T17:45:40.919Z |
+| atlantis | 2026-12-18T09:19:20.287Z |
 | cinamon | 2026-10-30T17:41:11.578Z |
 | forum | 2026-10-31T16:37:09.442Z |
-| garsas | 2026-10-30T17:45:56.804Z |
+| garsas | 2026-12-18T09:19:26.401Z |
 | pasaka | 2026-10-30T17:39:44.737Z |
 | romuva | 2026-10-30T17:39:49.023Z |
 | skalvija | 2026-10-30T17:39:47.634Z |

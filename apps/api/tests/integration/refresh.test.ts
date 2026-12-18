@@ -207,6 +207,45 @@ describe('refreshSource', () => {
     expect(log.lines()).toContainEqual(expect.objectContaining({ source: 'apollo', level: 50 }));
   });
 
+  test('finding no screenings while upcoming ones are stored fails and keeps them', async () => {
+    // A site redesign that the adapter no longer reads looks like this (Fliko, 2026-11-18).
+    await refreshSource(stubAdapter({ screenings: [screening()], skipped: [] }), context());
+
+    const outcome = await refreshSource(
+      stubAdapter({ screenings: [], skipped: [] }),
+      context({ now: LATER }),
+    );
+
+    expect(outcome).toEqual({
+      status: 'failed',
+      error: 'Found no screenings, though 1 upcoming is stored; the site may have changed',
+    });
+    expect(await storedScreenings()).toHaveLength(1);
+    expect(await findSource(repo, 'apollo')).toMatchObject({
+      lastAttemptAt: LATER,
+      lastSuccessAt: NOW,
+      lastError: expect.stringContaining('Found no screenings') as unknown,
+    });
+  });
+
+  test('finding no screenings is a success when none upcoming are stored', async () => {
+    const outcome = await refreshSource(stubAdapter({ screenings: [], skipped: [] }), context());
+
+    expect(outcome).toEqual({ status: 'success', stored: 0, skipped: 0, newReviews: 0 });
+  });
+
+  test('finding no screenings is a success once the stored ones have started', async () => {
+    // The stored screening starts at 17:00; a cinema with nothing more to show is believed.
+    await refreshSource(stubAdapter({ screenings: [screening()], skipped: [] }), context());
+
+    const outcome = await refreshSource(
+      stubAdapter({ screenings: [], skipped: [] }),
+      context({ now: new Date('2026-10-30T17:30:00Z') }),
+    );
+
+    expect(outcome).toMatchObject({ status: 'success', stored: 0 });
+  });
+
   test('drops and logs screenings whose cinema is not in the registry', async () => {
     const outcome = await refreshSource(
       stubAdapter({

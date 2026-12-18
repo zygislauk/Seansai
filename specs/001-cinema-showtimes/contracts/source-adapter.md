@@ -70,6 +70,12 @@ type SourceScreening = {
    `null`, and a `ticketUrl` falls back to the film's page or the cinema's site. Genre names go
    through `genresOf`, which drops empty names. In December 2026 Vue began giving some posters as
    paths, and every Vue refresh failed for three days.
+7. A result with no screenings, while the source still has upcoming screenings stored, counts as a
+   failed refresh too (`EmptyResultError` in `apps/api/src/refresh/refresh-source.ts`): it is far
+   more often a site change the adapter no longer reads than a cinema with nothing left to show.
+   Once the stored screenings have started, an empty result is believed. From 2026-11-18 the Fliko
+   sites linked their pages with full addresses, both adapters found nothing, and each refresh
+   counted as a success, so Atlantis and Garsas went missing for a month with no warning.
 
 ## Adapters in v1
 
