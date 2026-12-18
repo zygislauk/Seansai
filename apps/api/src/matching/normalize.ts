@@ -77,7 +77,7 @@ function withoutLeadingArticle(key: string): string {
  * Festival programmes cinemas put around a title: the Scanorama label ("SCA26: Rozė",
  * "SCA: Rozė", "SCANORAMA '26: „Rozė“") and the Fliko sites' "Rozė | Scanorama".
  */
-const PROGRAMME_AFTER_BAR = /\s+\|\s+.*$/;
+const SCANORAMA_AFTER_BAR = /\s+\|\s+scanorama\b.*$/iu;
 const SCANORAMA_LABEL = /^(?:sca|scanorama)(?: ?\d{2})? (?=\S)/;
 
 /**
@@ -99,9 +99,36 @@ export function withoutSeriesLabel(title: string): string {
 }
 
 function keyOf(title: string): string {
-  const withoutProgramme = withoutSeriesLabel(title).replace(PROGRAMME_AFTER_BAR, '');
+  const withoutProgramme = withoutSeriesLabel(title).replace(SCANORAMA_AFTER_BAR, '');
   const key = normalizeTitle(withoutProgramme.length > 0 ? withoutProgramme : title);
   return withoutLeadingArticle(key.replace(SCANORAMA_LABEL, ''));
+}
+
+/**
+ * Where a title joins a programme or event label and a film: "Pasakos premjera: BARAKUDA",
+ * "VTFF | Kino naktis", "Kino naktis | VTFF". The label can come first or last, so the title alone
+ * cannot say which part is the film, and a part is never a key of its own: the 16 Romuva
+ * programmes titled "VTFF | …" would all be one movie, "VTFF".
+ */
+const LABEL_SEPARATOR = /\s*:\s+|\s+\|\s+/u;
+
+/**
+ * The parts of a labelled title, as normalised keys: what is left after each label separator,
+ * then what comes before it. Matching may look a movie up by them, with a stricter test than for
+ * a whole title (`resolveMovie`); "Kopa: Trečia dalis" also has the parts "trecia dalis" and "kopa".
+ */
+export function labelPartKeysOf(title: string): string[] {
+  const segments = withoutSeriesLabel(title)
+    .replace(SCANORAMA_AFTER_BAR, '')
+    .split(LABEL_SEPARATOR)
+    .filter((segment) => segment.trim().length > 0);
+  const parts: string[] = [];
+  for (let cut = 1; cut < segments.length; cut++) {
+    parts.push(segments.slice(cut).join(' '), segments.slice(0, cut).join(' '));
+  }
+  const whole = keyOf(title);
+  const keys = parts.map(keyOf).filter((key) => key.length > 0 && key !== whole);
+  return [...new Set(keys)];
 }
 
 /**

@@ -294,6 +294,138 @@ describe('resolveMovie', () => {
   });
 
   // Cinemas disagree on a film's year by one: the festival premiere against the release.
+  describe('a title with a programme or event label', () => {
+    const barracuda = movie({
+      id: 'barracuda-2027',
+      matchKey: 'barracuda',
+      year: 2027,
+      durationMinutes: 117,
+      keys: ['barracuda', 'barakuda'],
+    });
+    const labelled = (title: string, overrides: Partial<Listing> = {}) =>
+      listing({ title, originalTitle: null, year: 2027, durationMinutes: 117, ...overrides });
+
+    test('joins the film a part names, whichever side of the label it is on', () => {
+      for (const title of [
+        'Pasakos premjera: BARAKUDA',
+        'M1 kino premjera: Barakuda',
+        'Premjera Kaune | BARAKUDA',
+        'Barakuda | Diskusija su režisieriumi',
+      ]) {
+        const result = resolveMovie(labelled(title), [barracuda], []);
+        expect(result.movie.id, title).toBe('barracuda-2027');
+        expect(result.reviews, title).toEqual([]);
+      }
+    });
+
+    test('joins across running times up to 3 minutes apart, and a missing year', () => {
+      expect(
+        resolveMovie(
+          labelled('Filmai + virbalai: BARAKUDA', { durationMinutes: 120 }),
+          [barracuda],
+          [],
+        ).movie.id,
+      ).toBe('barracuda-2027');
+      expect(
+        resolveMovie(labelled('LNK Kino Startas: Barakuda', { year: null }), [barracuda], []).movie
+          .id,
+      ).toBe('barracuda-2027');
+    });
+
+    test('stays a movie of its own, with nothing logged, when the test is not met', () => {
+      for (const [why, overrides] of [
+        ['running times 4 minutes apart', { durationMinutes: 121 }],
+        ['no running time, as Romuva lists', { durationMinutes: null, year: null }],
+        ['years two apart', { year: 2025 }],
+      ] as const) {
+        const result = resolveMovie(
+          labelled('Pasakos premjera: BARAKUDA', overrides),
+          [barracuda],
+          [],
+        );
+        expect(result.movie.id, why).toMatch(/^pasakos-premjera-barakuda/);
+        expect(result.reviews, why).toEqual([]);
+      }
+      // The movie it names has no running time to compare.
+      const unknown = movie({ ...barracuda, durationMinutes: null });
+      expect(resolveMovie(labelled('Pasakos premjera: BARAKUDA'), [unknown], []).movie.id).toBe(
+        'pasakos-premjera-barakuda-2027',
+      );
+    });
+
+    test('joins nothing when parts name more than one movie', () => {
+      const premiere = movie({
+        id: 'pasakos-premjera-2027',
+        matchKey: 'pasakos premjera',
+        year: 2027,
+        durationMinutes: 117,
+      });
+      expect(
+        resolveMovie(labelled('Pasakos premjera: BARAKUDA'), [barracuda, premiere], []).movie.id,
+      ).toBe('pasakos-premjera-barakuda-2027');
+    });
+
+    test('a whole title that matches wins over the parts', () => {
+      const dune = movie({ id: 'dune', matchKey: 'kopa', year: null, durationMinutes: 155 });
+      const duneThree = movie({
+        id: 'dune-part-three-2026',
+        matchKey: 'dune part three',
+        year: 2026,
+        durationMinutes: 155,
+        keys: ['dune part three', 'kopa trecia dalis'],
+      });
+      expect(
+        resolveMovie(
+          listing({ title: 'Kopa: Trečia dalis', originalTitle: null, durationMinutes: 155 }),
+          [dune, duneThree],
+          [],
+        ).movie.id,
+      ).toBe('dune-part-three-2026');
+    });
+
+    test('programmes behind one label stay apart, with or without running times', () => {
+      // Romuva lists the short film festival as "VTFF | <programme>", with titles only.
+      const romuva = (title: string) =>
+        listing({ title, originalTitle: null, year: null, durationMinutes: null });
+      const first = resolveMovie(romuva('VTFF | Kino naktis'), [], []);
+      const known = [{ ...first.movie, keys: [first.movie.matchKey, ...first.keys] }];
+      const second = resolveMovie(romuva('VTFF | Draugystės receptai'), known, []);
+
+      expect(first.movie.id).toBe('vtff-kino-naktis');
+      expect(second.movie.id).toBe('vtff-draugystes-receptai');
+      expect(second.reviews).toEqual([]);
+
+      // Nor does a row made from the label alone collect them.
+      const vtff = movie({ id: 'vtff', matchKey: 'vtff', year: null, durationMinutes: null });
+      expect(resolveMovie(romuva('VTFF | Kino naktis'), [vtff], []).movie.id).toBe(
+        'vtff-kino-naktis',
+      );
+      expect(
+        resolveMovie(listing({ title: 'VTFF | Kino naktis', year: null }), [vtff], []).movie.id,
+      ).toBe('digger');
+    });
+
+    test('a keep-separate alias overrides the part, a merge alias joins without the test', () => {
+      const alias = (resolution: Alias['resolution']): Alias => ({
+        matchKey: 'barakuda',
+        movieIdA: 'barracuda-2027',
+        movieIdB: 'pasakos-premjera-barakuda-2027',
+        resolution,
+      });
+      expect(
+        resolveMovie(labelled('Pasakos premjera: BARAKUDA'), [barracuda], [alias('keep-separate')])
+          .movie.id,
+      ).toBe('pasakos-premjera-barakuda-2027');
+      expect(
+        resolveMovie(
+          labelled('Pasakos premjera: BARAKUDA', { durationMinutes: null }),
+          [barracuda],
+          [alias('merge')],
+        ).movie.id,
+      ).toBe('barracuda-2027');
+    });
+  });
+
   describe('years one apart', () => {
     const romualdas2025 = movie({
       id: 'romualdas-ir-jura-2025',
