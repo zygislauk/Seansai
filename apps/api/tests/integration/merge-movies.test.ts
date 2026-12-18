@@ -1,3 +1,4 @@
+import type { InStatement } from '@libsql/client';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { Db } from '../../src/db/index.ts';
 import { Repository, type MovieRecord } from '../../src/db/repository.ts';
@@ -53,6 +54,30 @@ const arlekinas = movieRecord({
   matchKey: 'under the red light',
   durationMinutes: 73,
 });
+
+/**
+ * The database refusing a named argument its statement doesn't use, as Turso does ("Number of
+ * arguments mismatch"); local SQLite ignores one.
+ */
+function likeTurso(db: Db): Db {
+  const check = (statement: InStatement) => {
+    if (typeof statement === 'string' || Array.isArray(statement.args)) return;
+    const used = new Set([...statement.sql.matchAll(/@(\w+)/g)].map((match) => match[1]));
+    for (const name of Object.keys(statement.args ?? {})) {
+      if (!used.has(name)) throw new Error(`Argument "${name}" unused by: ${statement.sql}`);
+    }
+  };
+  return Object.assign(Object.create(db) as Db, {
+    execute: (statement: InStatement) => {
+      check(statement);
+      return db.execute(statement);
+    },
+    batch: (statements: InStatement[], mode?: 'write' | 'read' | 'deferred') => {
+      statements.forEach(check);
+      return db.batch(statements, mode);
+    },
+  });
+}
 
 function listingOf(movie: MovieRecord): Listing {
   return { ...movie };
@@ -218,6 +243,12 @@ describe('planMerge', () => {
 });
 
 describe('applyMerge', () => {
+  test('sends each statement only the arguments it uses, as Turso requires', async () => {
+    const plan = await planMerge(db, [ALL_INTO_PASAKA], { now: NOW, aliases: [] });
+
+    await expect(applyMerge(likeTurso(db), plan)).resolves.toMatchObject({ removedMovies: 3 });
+  });
+
   test('moves the screenings onto the kept movie and removes the other rows', async () => {
     const plan = await planMerge(db, [ALL_INTO_PASAKA], { now: NOW, aliases: [] });
 
