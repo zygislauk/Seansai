@@ -119,9 +119,14 @@ Conditions, so the decision stays low-risk and reversible:
 - **Skalvija**: response body starts with PHP warning HTML before the JSON → strip everything
   before the first `{`/`[`; `start_date` is a Unix timestamp; titles are arrays; generic entries
   such as "Repertuarinis seansas" exist and are shown under that title.
-- **Atlantis / Fliko sites** (Atlantis, Garsas): times are local `HH:MM`
-  grouped under `<time datetime="YYYY-MM-DD">` date headers on `/filmai/{slug}` pages; each site's
-  `back.*` backend disallows all crawling and must not be called.
+- **Atlantis / Fliko sites** (Atlantis, Garsas): each `/filmai/{slug}` page lists its screenings
+  as `/kasa/seansas/{id}` links holding a `<time datetime>` with the full start and its offset
+  (`2026-12-18T20:45:00+02:00`), then the lines "EN· Lietuvių sub." and the hall; the movie's
+  details are one line, "N-16 · Drama · 117 min". Links are full addresses on the site's own host.
+  Until 2026-11-18 the links were relative, times were local `HH:MM` under
+  `<time datetime="YYYY-MM-DD">` date headers and the details were `.middot-separator` items; the
+  adapter was rewritten on 2026-12-18. Each site's `back.*` backend disallows all crawling and must
+  not be called.
 - **Vue**: showing `date` values end in `Z` but are actually local Vilnius time (e.g.
   `"time": "13:30"` with `"date": "2026-10-30T13:30:00Z"`) → parse `date_time` + `time` as local
   time and ignore the `Z`. Ticket link is relative (`/pirkti-bilieta/santrauka/1001/{film}/{session}`).

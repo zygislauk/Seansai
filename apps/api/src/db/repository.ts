@@ -149,6 +149,8 @@ const SQL = {
     FROM movies ORDER BY movies.id`,
   addMovieKey: 'INSERT INTO movie_keys (movie_id, key) VALUES (?, ?) ON CONFLICT DO NOTHING',
   deleteFutureScreenings: 'DELETE FROM screenings WHERE source_id = ? AND starts_at >= ?',
+  countFutureScreenings:
+    'SELECT COUNT(*) AS count FROM screenings WHERE source_id = ? AND starts_at >= ?',
   upsertScreening: `
     INSERT INTO screenings (id, source_id, movie_id, cinema_id, starts_at, local_date,
                             duration_minutes, hall, format, spoken_language, subtitle_language,
@@ -369,6 +371,15 @@ export class Repository {
     );
     const reviewResults = results.slice(before.length, before.length + refresh.reviews.length);
     return { newReviews: reviewResults.filter((result) => result.rowsAffected > 0).length };
+  }
+
+  /** How many of the source's screenings start at or after `from`: those a refresh replaces. */
+  async countFutureScreenings(sourceId: string, from: Date): Promise<number> {
+    const { rows } = await this.#db.execute({
+      sql: SQL.countFutureScreenings,
+      args: [sourceId, from.toISOString()],
+    });
+    return (rows as unknown as Array<{ count: number }>)[0]?.count ?? 0;
   }
 
   /** Records a refresh attempt that failed with `error`. */

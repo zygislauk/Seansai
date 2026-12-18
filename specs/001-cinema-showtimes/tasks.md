@@ -288,6 +288,16 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 
 ---
 
+## Phase 10: Read the redesigned Fliko pages, and fail an empty result (2026-12-18)
+
+**Purpose**: Atlantis and Garsas stored no screenings from 2026-11-18, yet every refresh counted as a success, so both cinemas were missing from the site for a month with no warning. The Fliko sites had switched to full-address links, start times with an offset, and a one-line details row. Amends T051, T063 and the refresh job (T033); the database, the API and the web app are unchanged
+
+- [X] T115 Recapture the Atlantis and Garsas fixtures (list plus 9 movie pages each, captured 2026-12-18), rewrite `apps/api/tests/contract/fliko.test.ts` for them, confirm it fails on the old adapter, and update `apps/api/src/sources/fliko/adapter.ts` so it passes: links relative or absolute on the site's own host (others ignored), the start from the ticket link's `<time datetime>`, labels split on "·", details from the line under the title. The fixture movie count moves from 228 to 235 (the new films join the movies other cinemas list); update `research.md` §1
+- [X] T116 Tests first in `apps/api/tests/integration/refresh.test.ts`, then implement in `apps/api/src/refresh/refresh-source.ts`: a source that finds no screenings while upcoming ones are stored fails and keeps them (`EmptyResultError`); an empty result is a success when none are stored, or once the stored ones have started. Contract rule 7 in [source-adapter.md](./contracts/source-adapter.md)
+- [ ] T117 After the first refresh with T115 and T116 merged, confirm `atlantis` and `garsas` store screenings again and are healthy in `/api/v1/health`, Šiauliai and Panevėžys list them, and no new match reviews appear
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -301,6 +311,7 @@ T058, T070, T083, T084 and T088; adapters, the database and the API are unchange
 - **Hide 2D (Phase 7)**: depends on US1 and US3
 - **Add Arlekinas (Phase 8)**: depends on US1; independent of the rest
 - **Match years one apart (Phase 9)**: depends on Foundational (T029)
+- **Fliko redesign and empty results (Phase 10)**: depends on US1 (T033, T063)
 
 ### Key task dependencies
 

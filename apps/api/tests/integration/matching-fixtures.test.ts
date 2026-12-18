@@ -145,7 +145,7 @@ describe.each(['forward', 'reverse', 'parallel'] as const)(
       expect(shared.rows).toEqual([]);
       expect(
         (await db.execute('SELECT count(DISTINCT movie_id) AS movies FROM screenings')).rows[0],
-      ).toEqual({ movies: 228 });
+      ).toEqual({ movies: 235 });
     });
 
     test.each([

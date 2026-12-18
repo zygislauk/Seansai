@@ -42,6 +42,20 @@ class InvalidAdapterOutputError extends Error {
   override readonly name = 'InvalidAdapterOutputError';
 }
 
+/**
+ * Thrown when a source that still has upcoming screenings stored suddenly lists none: far more
+ * often a site change the adapter no longer reads than a cinema with nothing left to show. Once
+ * the stored screenings have started, an empty listing is believed.
+ */
+class EmptyResultError extends Error {
+  override readonly name = 'EmptyResultError';
+  constructor(stored: number) {
+    super(
+      `Found no screenings, though ${String(stored)} upcoming ${stored === 1 ? 'is' : 'are'} stored; the site may have changed`,
+    );
+  }
+}
+
 function validateScreenings(screenings: unknown): SourceScreening[] {
   const result = ResultSchema.safeParse(screenings);
   if (result.success) return result.data;
@@ -56,7 +70,8 @@ function validateScreenings(screenings: unknown): SourceScreening[] {
  * One refresh of one source: run the adapter, validate its output, keep the listed days (today
  * through today + 90, horizon.ts), match each listing to a movie and replace the source's future
  * screenings. Any failure keeps the source's previous data and is
- * recorded, so the UI can flag the cinema once its data gets old (FR-015).
+ * recorded, so the UI can flag the cinema once its data gets old (FR-015). Finding no screenings
+ * while upcoming ones are stored counts as a failure (EmptyResultError).
  */
 export async function refreshSource(
   adapter: SourceAdapter,
@@ -102,6 +117,10 @@ export async function refreshSource(
     }
     for (const item of result.skipped) {
       logger.debug({ source, reason: item.reason, raw: item.raw }, 'Adapter skipped an item');
+    }
+    if (known.length === 0) {
+      const stored = await repo.countFutureScreenings(source, now);
+      if (stored > 0) throw new EmptyResultError(stored);
     }
 
     const { newReviews } = await turn.run(async () => {

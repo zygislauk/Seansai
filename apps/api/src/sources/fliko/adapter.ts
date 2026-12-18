@@ -1,6 +1,5 @@
 import { load, type CheerioAPI } from 'cheerio';
 import { SourceRequestError } from '../../lib/errors.ts';
-import { instantFromLocal } from '../../lib/time.ts';
 import {
   absoluteUrl,
   ageRatingOf,
@@ -21,10 +20,11 @@ import type {
 
 /**
  * Cinemas on the shared Fliko site template (Atlantis, Garsas). `/filmai`
- * lists the movies; each `/filmai/{slug}` page lists its screenings under
- * `<time datetime="YYYY-MM-DD">` day headers, with local `HH:MM` times on
- * `/kasa/seansas/{id}` links. Only these server-rendered pages are read: each site's `back.*`
- * backend disallows crawling and is never called.
+ * lists the movies; each `/filmai/{slug}` page lists its screenings as
+ * `/kasa/seansas/{id}` links holding a `<time datetime="YYYY-MM-DDTHH:MM:SS+02:00">`.
+ * Links may be relative or absolute on the site's own host (absolute since 2026-11-18).
+ * Only these server-rendered pages are read: each site's `back.*` backend disallows
+ * crawling and is never called.
  */
 type FlikoOptions = {
   id: SourceId;
@@ -32,17 +32,29 @@ type FlikoOptions = {
   baseUrl: string;
 };
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^\d{2}:\d{2}$/;
-const SESSION_LINK = /^\/kasa\/seansas\/([\w-]+)$/;
+/** A screening's start, with its UTC offset: `2026-12-18T20:45:00+02:00`. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/;
+const MOVIE_PATH = /^\/filmai\/[\w-]+$/;
+const SESSION_PATH = /^\/kasa\/seansas\/([\w-]+)$/;
+
+/** The path of a link on the site's own host, or null for a link elsewhere. */
+function pathOnSite(href: string | undefined, baseUrl: string): string | null {
+  if (href === undefined || href === '') return null;
+  try {
+    const url = new URL(href, baseUrl);
+    return url.host === new URL(baseUrl).host ? url.pathname : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Movie page links on `/filmai`, in page order, once each. */
 function moviePages($: CheerioAPI, baseUrl: string): string[] {
-  const hrefs = $('a[href^="/filmai/"]')
-    .map((_, link) => $(link).attr('href') ?? '')
+  const paths = $('a[href]')
+    .map((_, link) => pathOnSite($(link).attr('href'), baseUrl) ?? '')
     .get()
-    .filter((href) => /^\/filmai\/[\w-]+$/.test(href));
-  return [...new Set(hrefs)].map((href) => absoluteUrl(href, baseUrl));
+    .filter((path) => MOVIE_PATH.test(path));
+  return [...new Set(paths)].map((path) => absoluteUrl(path, baseUrl));
 }
 
 type Movie = Pick<
@@ -50,14 +62,26 @@ type Movie = Pick<
   'title' | 'originalTitle' | 'durationMinutes' | 'ageRating' | 'genres' | 'posterUrl'
 >;
 
-/** Title (h1), original title (the h2 after it), and "N-16 · Komedija · 90 min" details. */
+/** The "N-16 · Drama · Kriminalinis · 117 min" line under the title, split into its items. */
+function detailsOf($: CheerioAPI, heading: ReturnType<CheerioAPI>): string[] {
+  for (const element of heading.parent().find('div').toArray()) {
+    const line = $(element);
+    if (line.children().length > 0) continue;
+    const items = line
+      .text()
+      .split('·')
+      .map((item) => item.trim());
+    if (items.some((item) => minutesOf(item) !== null || ageRatingOf(item) !== null)) return items;
+  }
+  return [];
+}
+
+/** Title (h1), original title (the h2 after it), and the details line. */
 function movieOf($: CheerioAPI, pageUrl: string): Movie | null {
   const heading = $('h1').first();
   const title = heading.text().trim();
   if (title === '') return null;
-  const details = $('.middot-separator')
-    .map((_, item) => $(item).text().trim())
-    .get();
+  const details = detailsOf($, heading);
   const poster = $('img[alt]')
     .filter((_, image) => $(image).attr('alt')?.trim() === title)
     .first()
@@ -111,40 +135,35 @@ function screeningsOf(
   baseUrl: string,
 ): SourceScreening[] {
   const screenings = new Map<string, SourceScreening>();
-  let date: string | null = null;
-  $('time').each((_, element) => {
-    const value = $(element).attr('datetime') ?? '';
-    if (DATE.test(value)) {
-      date = value;
-      return;
-    }
-    const link = $(element).closest('a');
-    const id = SESSION_LINK.exec(link.attr('href') ?? '')?.[1];
-    if (!TIME.test(value) || date === null || id === undefined || screenings.has(id)) return;
+  $('a[href]').each((_, element) => {
+    const link = $(element);
+    const id = SESSION_PATH.exec(pathOnSite(link.attr('href'), baseUrl) ?? '')?.[1];
+    const startsAt = link.children('time').attr('datetime') ?? '';
+    if (id === undefined || !INSTANT.test(startsAt) || screenings.has(id)) return;
 
-    const info = link.children('div');
-    const labels = labelsOf(
-      info
-        .children('div')
-        .children('span')
-        .map((_, span) => $(span).text().trim())
-        .get(),
-    );
-    // The last plain line is the hall; the first one is the free seat count.
-    const hall = info
+    // Lines after the time: the free seat count, then "EN· Lietuvių sub.", then the hall.
+    const lines = link
+      .children('span')
       .children('span')
       .map((_, span) => $(span).text().trim())
       .get()
-      .filter((text) => !/\bviet/i.test(text))
-      .pop();
+      .filter((text) => text !== '' && !/\bviet/i.test(text));
+    const hall = lines.length > 0 ? lines[lines.length - 1] : undefined;
+    const labels = labelsOf(
+      lines
+        .slice(0, -1)
+        .flatMap((line) => line.split('·'))
+        .map((label) => label.trim())
+        .filter((label) => label !== ''),
+    );
     screenings.set(id, {
       sourceScreeningId: id,
       cinemaId,
-      startsAt: instantFromLocal(date, value),
+      startsAt: new Date(startsAt),
       ...movie,
       englishTitle: null,
       year: null,
-      hall: hall || null,
+      hall: hall ?? null,
       format: labels.format,
       spokenLanguage: labels.spokenLanguage,
       subtitleLanguage: labels.subtitleLanguage,
