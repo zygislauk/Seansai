@@ -59,6 +59,11 @@ describe('withoutSeriesLabel', () => {
     ['Šeimų sekmadienis: Rozė | Sekmadienis su vaikais', 'Rozė'],
     ['Mano šeimų sekmadienis: filmas', 'Mano šeimų sekmadienis: filmas'],
     ['Rozė | Sekmadienis su vaikais ir tėvais', 'Rozė | Sekmadienis su vaikais ir tėvais'],
+    // Atlantis's European-film label, since December 2026.
+    ['VARGDIENIAI (EU)', 'VARGDIENIAI'],
+    ['BARIS IR AŠ (dubliuota lietuviškai) (EU)', 'BARIS IR AŠ (dubliuota lietuviškai)'],
+    ['Eu, Tu, Eles', 'Eu, Tu, Eles'],
+    ['(EU)', '(EU)'],
   ])('"%s" → "%s"', (title, expected) => {
     expect(withoutSeriesLabel(title)).toBe(expected);
   });
@@ -141,6 +146,19 @@ describe('titleKeysOf', () => {
         englishTitle: null,
       }),
     ).toEqual(['katinas su skrybele']);
+  });
+
+  test('ignores the "(EU)" label, and does not read it as an original title', () => {
+    expect(titleKeysOf({ title: 'ULIA (EU)', originalTitle: null, englishTitle: null })).toEqual([
+      'ulia',
+    ]);
+    expect(
+      titleKeysOf({
+        title: 'BARIS IR AŠ (dubliuota lietuviškai) (EU)',
+        originalTitle: 'Mein Freund Barry',
+        englishTitle: null,
+      }),
+    ).toEqual(['mein freund barry', 'baris ir as']);
   });
 
   test('ignores the Scanorama festival label, however a cinema spells it', () => {

@@ -86,9 +86,15 @@ const SCANORAMA_LABEL = /^(?:sca|scanorama)(?: ?\d{2})? (?=\S)/;
  */
 const SUNDAY_SERIES_LABEL = /^šeimų sekmadienis:\s*|\s+\|\s+sekmadienis su vaikais\s*$/giu;
 
-/** The title to show and match on; a title that is only the label stays as it is. */
+/**
+ * Atlantis's European-film label, "Vargdieniai (EU)" (since December 2026). Left in, it would
+ * also read as the original title "EU" (`originalTitleInBrackets`).
+ */
+const EU_LABEL = /\s*\(\s*EU\s*\)\s*$/iu;
+
+/** The title to show and match on; a title that is only a label stays as it is. */
 export function withoutSeriesLabel(title: string): string {
-  const stripped = title.replace(SUNDAY_SERIES_LABEL, '');
+  const stripped = title.replace(SUNDAY_SERIES_LABEL, '').replace(EU_LABEL, '');
   return stripped.length > 0 ? stripped : title;
 }
 
@@ -104,7 +110,8 @@ function keyOf(title: string): string {
  * share one of these (research.md §5).
  */
 export function titleKeysOf(listing: Titles): string[] {
-  const original = listing.originalTitle ?? originalTitleInBrackets(listing.title);
+  const original =
+    listing.originalTitle ?? originalTitleInBrackets(withoutSeriesLabel(listing.title));
   const keys = [listing.englishTitle, original, listing.title]
     .filter((title): title is string => title !== null)
     .map(keyOf)
