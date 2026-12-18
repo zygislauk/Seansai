@@ -94,6 +94,25 @@ describe('resolveMovie', () => {
     ).toBe('Digger');
   });
 
+  test('an "(EU)" listing joins the film by its Lithuanian title, and is stored without the label', () => {
+    // Atlantis, 2026-12-18: the film known only by its Lithuanian title split off.
+    const barry = movie({
+      id: 'baris-ir-as-2026',
+      matchKey: 'baris ir as',
+      year: 2026,
+      durationMinutes: 97,
+    });
+    const labelled = listing({
+      title: 'BARIS IR AŠ (dubliuota lietuviškai) (EU)',
+      originalTitle: 'Mein Freund Barry',
+      year: null,
+      durationMinutes: 97,
+    });
+
+    expect(resolveMovie(labelled, [barry], []).movie.id).toBe('baris-ir-as-2026');
+    expect(resolveMovie(labelled, [], []).movie.title).toBe('BARIS IR AŠ (dubliuota lietuviškai)');
+  });
+
   test('keeps listings separate when one year is missing and durations differ by more than 15 minutes', () => {
     const result = resolveMovie(listing({ year: null, durationMinutes: 117 }), [digger], []);
 
