@@ -141,13 +141,15 @@ export async function applyMerge(
   for (const group of plan.groups) {
     const into = group.into.id;
     for (const { id: from } of group.from) {
-      const args = { into, from };
+      const both = { into, from };
+      // Turso refuses a named argument the statement doesn't use, which local SQLite ignores.
+      const onlyFrom = { from };
       statements.push(
         {
           sql: `INSERT INTO movie_keys (movie_id, key)
                 SELECT @into, key FROM movie_keys WHERE movie_id = @from
                 ON CONFLICT DO NOTHING`,
-          args,
+          args: both,
         },
         {
           // As a refresh does: the kept movie's details stay, and its gaps are filled.
@@ -161,24 +163,24 @@ export async function applyMerge(
                   poster_url = COALESCE(poster_url, (SELECT poster_url FROM movies WHERE id = @from)),
                   last_screening_at = MAX(COALESCE(last_screening_at, ''), COALESCE((SELECT last_screening_at FROM movies WHERE id = @from), ''))
                 WHERE id = @into`,
-          args,
+          args: both,
         },
       );
       moves.push(statements.length);
       statements.push({
         sql: 'UPDATE screenings SET movie_id = @into WHERE movie_id = @from',
-        args,
+        args: both,
       });
       statements.push(
         // Foreign keys aren't enforced on Turso (db/index.ts), so dependent rows go first.
         {
           sql: 'DELETE FROM match_reviews WHERE movie_id_a = @from OR movie_id_b = @from',
-          args,
+          args: onlyFrom,
         },
-        { sql: 'DELETE FROM movie_keys WHERE movie_id = @from', args },
+        { sql: 'DELETE FROM movie_keys WHERE movie_id = @from', args: onlyFrom },
       );
       removals.push(statements.length);
-      statements.push({ sql: 'DELETE FROM movies WHERE id = @from', args });
+      statements.push({ sql: 'DELETE FROM movies WHERE id = @from', args: onlyFrom });
     }
     // MAX('') above stands for "none"; put back NULL if no row had a screening.
     statements.push({
