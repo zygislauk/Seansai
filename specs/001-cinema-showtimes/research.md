@@ -248,7 +248,7 @@ Sunday series, "(EU)") could not keep up with new ones. Until then everything af
 also dropped, assuming "Film | Programme" as the Fliko sites write it; Romuva writes
 "VTFF | Programme", which made 16 different festival programmes one movie, `vtff`, listing each
 other's times. Only Scanorama is still dropped after a bar. On 2026-12-18 data the part rule joins
-31 labelled rows with upcoming screenings to their films, every one with the running time equal to the minute
+29 labelled rows with upcoming screenings to their films, every one with the running time equal to the minute
 (the merge script repairs rows already split); a "Film | Series" title at Romuva, which joined
 the film by the part before the bar, now becomes a movie of its own.
 
